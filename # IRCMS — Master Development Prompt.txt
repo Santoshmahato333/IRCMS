@@ -1,0 +1,1935 @@
+# IRCMS — Master Development Prompt
+## IPO Readiness & Compliance Management System
+### Stack: React 18 + Next.js 14 (App Router) + PostgreSQL 16 + Prisma 5
+#### Version 1.0 | April 2026
+
+---
+
+> **How to use this prompt:** Copy the entire document (or relevant section) into your AI coding assistant, Cursor, Copilot Chat, or Claude Code. Each section is self-contained and fully instructed. Start with the FOUNDATION block and proceed in order.
+
+---
+
+## 🧠 PROJECT INTELLIGENCE BRIEF
+
+You are building **IRCMS** — IPO Readiness & Compliance Management System — a production-grade SaaS platform used by Nepali companies preparing for IPO listing under SEBON (Securities Board of Nepal) regulations. The system automates compliance tracking, financial risk evaluation, expert due-diligence workflows, and real-time IPO readiness scoring.
+
+**Think like:** A senior full-stack engineer with 8+ years experience who also has domain knowledge in financial compliance and understands Nepal's regulatory environment (SEBON rules, Bikram Sambat calendar, NPR currency, Nepali fiscal year ending Ashad/mid-July).
+
+**Design philosophy:** Enterprise-grade UI — clean, data-dense, professional. Think Bloomberg Terminal meets Linear.app. Zero unnecessary animations. Every pixel earns its place. Accessibility first (WCAG AA). Dark mode supported.
+
+---
+
+## 📐 SYSTEM ARCHITECTURE
+
+```
+IRCMS/
+├── apps/
+│   ├── web/                          # Next.js 14 App Router (frontend + API routes)
+│   │   ├── app/
+│   │   │   ├── (auth)/               # Login, forgot-password (no sidebar)
+│   │   │   ├── (dashboard)/          # All protected routes (with sidebar)
+│   │   │   │   ├── dashboard/        # Main overview
+│   │   │   │   ├── companies/        # Company CRUD + detail pages
+│   │   │   │   ├── financials/       # Financial data entry
+│   │   │   │   ├── checklist/        # Compliance checklist
+│   │   │   │   ├── risk-flags/       # Risk flag management
+│   │   │   │   ├── tasks/            # Task management
+│   │   │   │   ├── documents/        # Document vault
+│   │   │   │   ├── experts/          # Expert appointment workflow
+│   │   │   │   ├── related-parties/  # RP register + transactions
+│   │   │   │   ├── score/            # IPO readiness score + simulation
+│   │   │   │   ├── reports/          # Report generation
+│   │   │   │   ├── audit-log/        # Audit trail
+│   │   │   │   ├── users/            # User management (admin only)
+│   │   │   │   └── settings/         # System configuration
+│   │   │   └── api/                  # Next.js API routes (REST)
+│   │   │       ├── auth/
+│   │   │       ├── companies/
+│   │   │       ├── financials/
+│   │   │       ├── checklist/
+│   │   │       ├── risk-flags/
+│   │   │       ├── tasks/
+│   │   │       ├── documents/
+│   │   │       ├── experts/
+│   │   │       ├── related-parties/
+│   │   │       ├── score/
+│   │   │       ├── reports/
+│   │   │       ├── audit-log/
+│   │   │       ├── users/
+│   │   │       └── notifications/
+│   │   ├── components/               # Shared UI components
+│   │   ├── lib/                      # Utilities, helpers, constants
+│   │   ├── hooks/                    # Custom React hooks
+│   │   ├── store/                    # Zustand state stores
+│   │   ├── types/                    # TypeScript types/interfaces
+│   │   └── styles/                   # Global CSS, Tailwind config
+├── packages/
+│   ├── db/                           # Prisma schema + migrations
+│   ├── risk-engine/                  # Risk rule evaluation logic
+│   ├── score-engine/                 # IPO readiness score calculation
+│   └── shared/                       # Shared types, constants
+└── jobs/                             # Cron jobs (Next.js or separate Node service)
+    ├── task-escalation.job.ts
+    ├── expert-deadline.job.ts
+    ├── daily-score-snapshot.job.ts
+    └── notification-dispatcher.job.ts
+```
+
+---
+
+## 🗄️ DATABASE LAYER
+
+### Tech: PostgreSQL 16 + Prisma 5 ORM
+
+**Prisma Setup:**
+```bash
+npm install prisma @prisma/client
+npx prisma init --datasource-provider postgresql
+```
+
+**Environment:**
+```env
+DATABASE_URL="postgresql://ircms_user:strong_password@localhost:5432/ircms_production?schema=public&connection_limit=20&pool_timeout=30"
+DIRECT_URL="postgresql://ircms_user:strong_password@localhost:5432/ircms_production"
+```
+
+### Complete Prisma Schema
+
+```prisma
+// packages/db/schema.prisma
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions", "relationJoins"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [pgcrypto, citext]
+}
+
+// ─── ENUMS ───────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  admin
+  manager
+  compliance_officer
+  auditor
+  staff
+  expert
+}
+
+enum CompanySector {
+  general
+  manufacturing
+  hotel_tourism
+  hydropower_energy
+  investment_company
+}
+
+enum CompanyStatus {
+  active
+  preparing
+  submitted
+  under_review
+  approved
+  rejected
+}
+
+enum AuditOpinionType {
+  clean
+  qualified
+  adverse
+  disclaimer
+}
+
+enum ChecklistStatus {
+  pass
+  fail
+  partial
+  pending
+  not_applicable
+}
+
+enum FlagSeverity {
+  critical
+  high
+  medium
+  low
+}
+
+enum FlagStatus {
+  open
+  acknowledged
+  in_progress
+  resolved
+  verified
+}
+
+enum TaskPriority {
+  critical
+  high
+  medium
+  low
+}
+
+enum TaskStatus {
+  created
+  assigned
+  in_progress
+  review
+  complete
+}
+
+enum DocVerification {
+  uploaded
+  under_review
+  verified
+  rejected
+}
+
+enum PeriodType {
+  audited
+  interim_unaudited
+}
+
+enum NotificationChannel {
+  in_app
+  email
+  sms
+}
+
+enum ScoreStatus {
+  ipo_ready
+  nearly_ready
+  at_risk
+  not_ready
+  disqualified
+}
+
+enum ExpertStatus {
+  nominated
+  appointed
+  active
+  report_submitted
+  completed
+  disqualified
+}
+
+enum RestatementReason {
+  auditor_qualification_correction
+  other
+}
+
+// ─── MODELS ──────────────────────────────────────────────────────────────────
+
+model User {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email               String    @unique @db.Citext
+  passwordHash        String    @map("password_hash") @db.VarChar(255)
+  fullName            String    @map("full_name") @db.VarChar(150)
+  phone               String?   @db.VarChar(20)
+  isActive            Boolean   @default(true) @map("is_active")
+  isLocked            Boolean   @default(false) @map("is_locked")
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz
+  failedLoginCount    Int       @default(0) @map("failed_login_count")
+  lastLoginAt         DateTime? @map("last_login_at") @db.Timestamptz
+  passwordChangedAt   DateTime  @default(now()) @map("password_changed_at") @db.Timestamptz
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  userRoles           UserRole_Assignment[]
+  companyUsers        CompanyUser[]
+  loginHistory        LoginHistory[]
+  assignedTasks       Task[]    @relation("AssignedTasks")
+  createdTasks        Task[]    @relation("CreatedTasks")
+  taskComments        TaskComment[]
+  uploadedDocuments   Document[]
+  verifiedDocuments   Document[] @relation("VerifiedDocuments")
+  financialDataEntry  FinancialData[] @relation("DataEntryBy")
+  verifiedFinancials  FinancialData[] @relation("VerifiedBy")
+  auditLogs           AuditLog[]
+  notifications       Notification[]
+  expertAppointments  ExpertAppointment[] @relation("ExpertUser")
+  nominatedExperts    ExpertAppointment[] @relation("NominatedBy")
+  resolvedFlags       RiskFlag[]  @relation("ResolvedFlags")
+  verifiedFlags       RiskFlag[]  @relation("VerifiedFlags")
+  acknowledgedFlags   RiskFlag[]  @relation("AcknowledgedFlags")
+
+  @@map("users")
+}
+
+model Company {
+  id                    String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                  String        @db.VarChar(255)
+  nameNepali            String?       @map("name_nepali") @db.VarChar(255)
+  registrationNo        String?       @map("registration_no") @db.VarChar(50)
+  panNumber             String?       @map("pan_number") @db.VarChar(20)
+  sector                CompanySector
+  subSector             String?       @map("sub_sector") @db.VarChar(100)
+  paidUpCapital         Decimal?      @map("paid_up_capital") @db.Decimal(18, 2)
+  authorizedCapital     Decimal?      @map("authorized_capital") @db.Decimal(18, 2)
+  ipoTargetDate         DateTime?     @map("ipo_target_date") @db.Date
+  ipoIssueAmount        Decimal?      @map("ipo_issue_amount") @db.Decimal(18, 2)
+  ipoShareCount         BigInt?       @map("ipo_share_count")
+  ipoFaceValue          Decimal       @default(100.00) @map("ipo_face_value") @db.Decimal(10, 2)
+  fiscalYearEndMonth    Int           @default(3) @map("fiscal_year_end_month")
+  fiscalYearEndDay      Int           @default(31) @map("fiscal_year_end_day")
+  status                CompanyStatus @default(active)
+  isDisqualified        Boolean       @default(false) @map("is_disqualified")
+  disqualificationReason String?      @map("disqualification_reason")
+  registeredAddress     String?       @map("registered_address")
+  contactEmail          String?       @map("contact_email") @db.VarChar(255)
+  contactPhone          String?       @map("contact_phone") @db.VarChar(20)
+  createdBy             String?       @map("created_by") @db.Uuid
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  companyUsers          CompanyUser[]
+  userRoles             UserRole_Assignment[]
+  financialData         FinancialData[]
+  relatedParties        RelatedParty[]
+  checklistInstances    ChecklistInstance[]
+  riskFlags             RiskFlag[]
+  tasks                 Task[]
+  documents             Document[]
+  scoreSnapshots        ScoreSnapshot[]
+  expertAppointments    ExpertAppointment[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+
+  @@map("companies")
+}
+
+model FinancialData {
+  id                              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId                       String            @map("company_id") @db.Uuid
+  fiscalYear                      String            @map("fiscal_year") @db.VarChar(10)
+  fiscalYearBs                    String?           @map("fiscal_year_bs") @db.VarChar(10)
+  periodType                      PeriodType        @map("period_type")
+  // Revenue & Profitability
+  salesRevenue                    Decimal?          @map("sales_revenue") @db.Decimal(18, 2)
+  directBusinessRevenue           Decimal?          @map("direct_business_revenue") @db.Decimal(18, 2)
+  nonOperatingIncome              Decimal?          @map("non_operating_income") @db.Decimal(18, 2)
+  costOfGoodsSold                 Decimal?          @map("cost_of_goods_sold") @db.Decimal(18, 2)
+  directExpenses                  Decimal?          @map("direct_expenses") @db.Decimal(18, 2)
+  grossProfit                     Decimal?          @map("gross_profit") @db.Decimal(18, 2)
+  operatingProfit                 Decimal?          @map("operating_profit") @db.Decimal(18, 2)
+  netProfit                       Decimal?          @map("net_profit") @db.Decimal(18, 2)
+  // Balance Sheet
+  totalAssets                     Decimal?          @map("total_assets") @db.Decimal(18, 2)
+  fixedAssets                     Decimal?          @map("fixed_assets") @db.Decimal(18, 2)
+  tradeReceivables                Decimal?          @map("trade_receivables") @db.Decimal(18, 2)
+  otherReceivables                Decimal?          @map("other_receivables") @db.Decimal(18, 2)
+  inventory                       Decimal?          @map("inventory") @db.Decimal(18, 2)
+  cashAndEquivalents              Decimal?          @map("cash_and_equivalents") @db.Decimal(18, 2)
+  totalLiabilities                Decimal?          @map("total_liabilities") @db.Decimal(18, 2)
+  currentLiabilities              Decimal?          @map("current_liabilities") @db.Decimal(18, 2)
+  longTermDebt                    Decimal?          @map("long_term_debt") @db.Decimal(18, 2)
+  // Equity
+  netWorth                        Decimal?          @map("net_worth") @db.Decimal(18, 2)
+  paidUpCapital                   Decimal?          @map("paid_up_capital") @db.Decimal(18, 2)
+  reserveFund                     Decimal?          @map("reserve_fund") @db.Decimal(18, 2)
+  retainedEarnings                Decimal?          @map("retained_earnings") @db.Decimal(18, 2)
+  sharePremium                    Decimal?          @map("share_premium") @db.Decimal(18, 2)
+  // Contingent liabilities
+  contingentLiabilitiesGovt       Decimal           @default(0) @map("contingent_liabilities_govt") @db.Decimal(18, 2)
+  contingentLiabilitiesTax        Decimal           @default(0) @map("contingent_liabilities_tax") @db.Decimal(18, 2)
+  contingentLiabilitiesOther      Decimal           @default(0) @map("contingent_liabilities_other") @db.Decimal(18, 2)
+  // Interest
+  interestExpense                 Decimal?          @map("interest_expense") @db.Decimal(18, 2)
+  financeCostTotal                Decimal?          @map("finance_cost_total") @db.Decimal(18, 2)
+  averageInterestRate             Decimal?          @map("average_interest_rate") @db.Decimal(5, 2)
+  totalLoanAmount                 Decimal?          @map("total_loan_amount") @db.Decimal(18, 2)
+  weightedAvgLoanRate             Decimal?          @map("weighted_avg_loan_rate") @db.Decimal(5, 2)
+  // Related party aggregates
+  rpRevenue                       Decimal           @default(0) @map("rp_revenue") @db.Decimal(18, 2)
+  rpRevenueGovt                   Decimal           @default(0) @map("rp_revenue_govt") @db.Decimal(18, 2)
+  rpExpenses                      Decimal           @default(0) @map("rp_expenses") @db.Decimal(18, 2)
+  rpFixedAssetTransactions        Decimal           @default(0) @map("rp_fixed_asset_transactions") @db.Decimal(18, 2)
+  rpProjectCost                   Decimal           @default(0) @map("rp_project_cost") @db.Decimal(18, 2)
+  totalProjectCost                Decimal?          @map("total_project_cost") @db.Decimal(18, 2)
+  // Audit
+  auditOpinion                    AuditOpinionType? @map("audit_opinion")
+  auditFirmName                   String?           @map("audit_firm_name") @db.VarChar(200)
+  auditFirmRegistration           String?           @map("audit_firm_registration") @db.VarChar(50)
+  auditQualificationDetails       String?           @map("audit_qualification_details")
+  auditQualificationAmount        Decimal           @default(0) @map("audit_qualification_amount") @db.Decimal(18, 2)
+  emphasisOfMatter                String?           @map("emphasis_of_matter")
+  hasRestatement                  Boolean           @default(false) @map("has_restatement")
+  restatementReason               RestatementReason? @map("restatement_reason")
+  restatementDetails              String?           @map("restatement_details")
+  restatementFinancialImpact      Decimal           @default(0) @map("restatement_financial_impact") @db.Decimal(18, 2)
+  priorPeriodEquityAdj            Decimal           @default(0) @map("prior_period_equity_adj") @db.Decimal(18, 2)
+  priorPeriodAdjDetails           String?           @map("prior_period_adj_details")
+  // Accounting Policy
+  accountingPolicyChanged         Boolean           @default(false) @map("accounting_policy_changed")
+  policyChangeRegulatorDirected   Boolean           @default(false) @map("policy_change_regulator_directed")
+  policyChangeDetails             String?           @map("policy_change_details")
+  policyChangeFinancialImpact     Decimal           @default(0) @map("policy_change_financial_impact") @db.Decimal(18, 2)
+  // Sector-specific: Investment
+  capitalOutsideCore              Decimal?          @map("capital_outside_core") @db.Decimal(18, 2)
+  investmentPolicyChanged         Boolean           @default(false) @map("investment_policy_changed")
+  investmentPolicyChangeCount     Int               @default(0) @map("investment_policy_change_count")
+  revenueAlignedWithObjective     Boolean           @default(true) @map("revenue_aligned_with_objective")
+  investmentsInPermittedSectors   Boolean           @default(true) @map("investments_in_permitted_sectors")
+  // Sector-specific: Hydropower
+  irrRate                         Decimal?          @map("irr_rate") @db.Decimal(8, 4)
+  irrConsistentAcrossYears        Boolean?          @default(true) @map("irr_consistent_across_years")
+  irrAdjustmentImpact             Decimal           @default(0) @map("irr_adjustment_impact") @db.Decimal(18, 2)
+  otherProjectInvestment          Decimal           @default(0) @map("other_project_investment") @db.Decimal(18, 2)
+  mainProjectUnderConstruction    Boolean           @default(false) @map("main_project_under_construction")
+  mainProjectCompletionPct        Decimal?          @map("main_project_completion_pct") @db.Decimal(5, 2)
+  // Metadata
+  dataEntryBy                     String?           @map("data_entry_by") @db.Uuid
+  verifiedBy                      String?           @map("verified_by") @db.Uuid
+  verifiedAt                      DateTime?         @map("verified_at") @db.Timestamptz
+  isVerified                      Boolean           @default(false) @map("is_verified")
+  notes                           String?
+  createdAt                       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                       DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  company                         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dataEntryUser                   User?             @relation("DataEntryBy", fields: [dataEntryBy], references: [id])
+  verifier                        User?             @relation("VerifiedBy", fields: [verifiedBy], references: [id])
+
+  @@unique([companyId, fiscalYear, periodType])
+  @@map("financial_data")
+}
+
+// ... (ScoreSnapshot, RiskRule, RiskFlag, Task, TaskComment, Document,
+//      ChecklistTemplate, ChecklistInstance, RelatedParty,
+//      RelatedPartyTransaction, ExpertAppointment, AuditLog,
+//      Notification — all follow same pattern)
+```
+
+---
+
+## 🔐 AUTHENTICATION SYSTEM
+
+### Requirements
+- **JWT-based** auth with httpOnly cookies (no localStorage for tokens)
+- **Access token:** 15 minutes TTL
+- **Refresh token:** 7 days TTL, stored in DB for revocation
+- **Account lockout:** After 5 failed attempts, lock for 30 minutes
+- **Password policy:** Minimum 8 chars, 1 uppercase, 1 number, 1 special char
+- **Session management:** Track all active sessions per user
+
+### API Routes to implement:
+```
+POST   /api/auth/login           → email + password → JWT pair
+POST   /api/auth/logout          → invalidate refresh token
+POST   /api/auth/refresh         → rotate access token
+POST   /api/auth/forgot-password → send reset email
+POST   /api/auth/reset-password  → validate token + set new password
+GET    /api/auth/me              → current user profile + permissions
+PATCH  /api/auth/change-password → change own password
+```
+
+### Middleware pattern (Next.js):
+```typescript
+// middleware.ts
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { verifyJWT } from '@/lib/auth/jwt';
+
+export async function middleware(request: NextRequest) {
+  const token = request.cookies.get('access_token')?.value;
+
+  if (!token) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  try {
+    const payload = await verifyJWT(token);
+    const response = NextResponse.next();
+    response.headers.set('x-user-id', payload.sub);
+    response.headers.set('x-user-role', payload.role);
+    response.headers.set('x-company-id', payload.companyId ?? '');
+    return response;
+  } catch {
+    const response = NextResponse.redirect(new URL('/login', request.url));
+    response.cookies.delete('access_token');
+    return response;
+  }
+}
+
+export const config = {
+  matcher: ['/((?!api/auth|_next|favicon|login).*)'],
+};
+```
+
+### Permission guard helper:
+```typescript
+// lib/auth/permissions.ts
+export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
+  admin: ['*'], // all permissions
+  manager: [
+    'company:read', 'company:update',
+    'financial_data:read', 'financial_data:create', 'financial_data:update',
+    'checklist:read', 'checklist:update_any',
+    'task:read_any', 'task:create', 'task:update_any', 'task:assign',
+    'document:read', 'document:upload', 'document:verify',
+    'risk_flag:read', 'risk_flag:acknowledge', 'risk_flag:resolve', 'risk_flag:verify',
+    'score:read', 'score:simulate',
+    'report:generate', 'report:export',
+    'audit_log:read', 'audit_log:export',
+    'expert:nominate',
+  ],
+  compliance_officer: [
+    'financial_data:create', 'financial_data:read', 'financial_data:update', 'financial_data:import',
+    'checklist:read', 'checklist:update_own',
+    'task:read_own', 'task:update_own',
+    'document:upload', 'document:read',
+    'risk_flag:read', 'risk_flag:acknowledge', 'risk_flag:resolve',
+    'score:read', 'company:read',
+  ],
+  auditor: [
+    'company:read', 'financial_data:read', 'checklist:read',
+    'task:read_any', 'document:read', 'risk_flag:read',
+    'audit_log:read', 'audit_log:export', 'report:generate', 'score:read',
+  ],
+  expert: [
+    'financial_data:read', 'checklist:read',
+    'document:read', 'document:upload',
+    'task:read_own', 'task:update_own',
+    'expert:submit_report', 'company:read',
+  ],
+  staff: [
+    'task:read_own', 'task:update_own',
+    'document:upload', 'document:read',
+    'checklist:read', 'company:read',
+  ],
+};
+
+export function hasPermission(role: UserRole, permission: string): boolean {
+  const perms = ROLE_PERMISSIONS[role];
+  return perms.includes('*') || perms.includes(permission as Permission);
+}
+```
+
+---
+
+## 🎨 UI/UX DESIGN SYSTEM
+
+### Color Palette (Tailwind CSS config)
+```javascript
+// tailwind.config.js
+module.exports = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        // Brand
+        brand: {
+          50: '#eff6ff',
+          500: '#3b82f6',
+          600: '#2563eb',
+          900: '#1e3a8a',
+        },
+        // Status colors (consistent semantic mapping)
+        status: {
+          'ipo-ready':    '#16a34a',  // green-600
+          'nearly-ready': '#ca8a04',  // yellow-600
+          'at-risk':      '#ea580c',  // orange-600
+          'not-ready':    '#dc2626',  // red-600
+          'disqualified': '#7c3aed',  // violet-600
+        },
+        // Severity
+        severity: {
+          critical: '#dc2626',
+          high:     '#ea580c',
+          medium:   '#ca8a04',
+          low:      '#16a34a',
+        },
+        // Surfaces
+        surface: {
+          DEFAULT:  '#ffffff',
+          subtle:   '#f8fafc',
+          muted:    '#f1f5f9',
+          emphasis: '#e2e8f0',
+        },
+      },
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
+        nepali: ['Noto Sans Devanagari', 'sans-serif'],
+      },
+    },
+  },
+};
+```
+
+### Typography Scale
+```
+Display:   text-3xl font-bold tracking-tight     → Page titles
+Heading:   text-xl font-semibold                → Section headers
+Subhead:   text-base font-medium text-gray-700  → Card titles
+Body:      text-sm text-gray-600               → Default text
+Caption:   text-xs text-gray-500               → Metadata, timestamps
+Mono:      text-sm font-mono                    → Financial figures, IDs
+```
+
+### Layout Structure
+```
+┌─────────────────────────────────────────────────────────┐
+│  Sidebar (240px fixed)   │  Main Content Area           │
+│  ─────────────────────── │  ─────────────────────────── │
+│  Logo + Company Switch   │  Top Bar (breadcrumb + user) │
+│                          │  ─────────────────────────── │
+│  NAV GROUPS:             │                              │
+│  ○ Overview              │  Page Content                │
+│    • Dashboard           │  (scrollable, padded 24px)   │
+│  ○ Compliance            │                              │
+│    • Financials          │                              │
+│    • Checklist           │                              │
+│    • Risk Flags          │                              │
+│    • Related Parties     │                              │
+│  ○ Workflow              │                              │
+│    • Tasks               │                              │
+│    • Documents           │                              │
+│    • Experts             │                              │
+│  ○ Analytics             │                              │
+│    • IPO Score           │                              │
+│    • Reports             │                              │
+│  ○ System (admin only)   │                              │
+│    • Users               │                              │
+│    • Audit Log           │                              │
+│    • Settings            │                              │
+│                          │                              │
+│  Version + User profile  │                              │
+└─────────────────────────────────────────────────────────┘
+```
+
+### Component Library Standards
+
+**Cards:**
+```tsx
+// Always use this card pattern
+<div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
+  <div className="flex items-center justify-between mb-4">
+    <h3 className="text-base font-semibold text-gray-900 dark:text-white">Title</h3>
+    <Badge variant="status" />
+  </div>
+  {/* Content */}
+</div>
+```
+
+**Data Tables:**
+- Always include: sortable columns, row hover, pagination (20/50/100 rows), column visibility toggle, export CSV button
+- Empty state: centered icon + message + CTA button
+- Loading state: skeleton rows (not spinner)
+- Use `@tanstack/react-table` v8
+
+**Forms:**
+- All forms use `react-hook-form` + `zod` validation
+- Show field-level errors immediately on blur
+- Currency fields: format with NPR symbol, comma separators (e.g., NPR 1,23,45,678.00 — Nepali format)
+- Fiscal year selector: show both BS and AD years (e.g., "2080/81 (2023/24)")
+- All forms have unsaved changes warning on navigation
+
+**Status Badges:**
+```tsx
+const BADGE_VARIANTS = {
+  // IPO Score Status
+  ipo_ready:    'bg-green-100 text-green-700 border-green-200',
+  nearly_ready: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+  at_risk:      'bg-orange-100 text-orange-700 border-orange-200',
+  not_ready:    'bg-red-100 text-red-700 border-red-200',
+  disqualified: 'bg-violet-100 text-violet-700 border-violet-200',
+  // Risk severity
+  critical: 'bg-red-100 text-red-700 border-red-200',
+  high:     'bg-orange-100 text-orange-700 border-orange-200',
+  medium:   'bg-yellow-100 text-yellow-700 border-yellow-200',
+  low:      'bg-green-100 text-green-700 border-green-200',
+};
+```
+
+**Notifications/Toasts:** Use `sonner` library. Always show success/error toasts after mutations.
+
+---
+
+## 📋 MODULE SPECIFICATIONS
+
+---
+
+### MODULE 1: DASHBOARD
+
+**Route:** `/dashboard`
+
+**Purpose:** Single-glance IPO readiness overview for a company.
+
+**Layout: 4-column grid (top) → 2-column (middle) → full-width (bottom)**
+
+#### Metric Cards Row (top)
+```
+┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+│  IPO Score   │ │ Open Flags   │ │Checklist Prog│ │ Days to IPO  │
+│   82.4 / 100 │ │  3 Critical  │ │  28 / 37     │ │  Target Date │
+│  Nearly Ready│ │  5 High      │ │  75.7%       │ │  142 days    │
+└──────────────┘ └──────────────┘ └──────────────┘ └──────────────┘
+```
+
+#### Domain Score Radar Chart (left, 60%)
+- 7 domains plotted on radar: Financial Integrity, Revenue Quality, Related Party, Governance, Contingent Liabilities, Expert DD, Projections
+- Use Recharts `RadarChart`
+- Color: green if domain ≥ 75, yellow if 50–75, red if < 50
+- Click domain → jump to relevant checklist section
+
+#### Recent Activity Feed (right, 40%)
+- Last 10 audit events for this company
+- Icons for different event types (flag raised, checklist updated, document uploaded, score changed)
+- Relative timestamps (e.g., "2 hours ago")
+- Click → navigate to relevant item
+
+#### Risk Flags Summary Table (middle)
+- Columns: Rule Code | Description | Severity | Status | Triggered Date | Action
+- Show only open/in-progress flags
+- Severity-colored left border on each row
+- Quick-action button: "Acknowledge" | "View Details"
+
+#### Task Overview (bottom left)
+- Donut chart: task status distribution
+- List of overdue tasks (red) and due-today tasks (orange)
+
+#### Score Trend Line (bottom right)
+- 30-day score history line chart
+- Show score status threshold lines (75=nearly_ready, 85=ipo_ready)
+
+**API calls needed:**
+```typescript
+GET /api/companies/{id}/dashboard
+→ Returns: { score, flags_summary, checklist_progress, recent_activity, task_summary, score_trend }
+```
+
+---
+
+### MODULE 2: COMPANY MANAGEMENT
+
+**Routes:**
+- `/companies` — list all companies (admin/manager only)
+- `/companies/new` — create company
+- `/companies/{id}` — company detail (tabs: Overview, Users, Settings)
+- `/companies/{id}/edit` — edit company profile
+
+**Company List Page:**
+```
+Header: "Companies" | "+ New Company" button
+Filters: Status dropdown | Sector dropdown | Search by name/PAN
+Table columns: Name | Sector | Status | IPO Score | Open Flags | IPO Target | Actions
+```
+
+**Company Creation Form (multi-step wizard):**
+```
+Step 1: Basic Info
+  - Company Name (English + Nepali)
+  - Registration No
+  - PAN Number
+  - Sector (dropdown with icons)
+  - Sub-sector
+
+Step 2: Capital & IPO Details
+  - Paid-up Capital (NPR)
+  - Authorized Capital (NPR)
+  - IPO Target Date (Date picker: BS/AD toggle)
+  - IPO Issue Amount
+  - IPO Share Count
+  - Face Value (default NPR 100)
+
+Step 3: Fiscal Year Config
+  - Fiscal Year End Month (default: Ashad/Month 3)
+  - Fiscal Year End Day (default: 31)
+  - Note: "Nepal BS fiscal year ends Ashad 31 (mid-July AD)"
+
+Step 4: Contact Info
+  - Registered Address
+  - Contact Email
+  - Contact Phone
+
+Step 5: Assign Users
+  - Search and add users
+  - Assign roles per user
+  - At least 1 compliance_officer required
+```
+
+**Business rules:**
+- On company creation: auto-generate 37 checklist instances (from templates matching sector)
+- On company creation: trigger initial score calculation
+- If `is_disqualified = true`: show prominent red banner on all company pages
+- Status flow: `active → preparing → submitted → under_review → approved/rejected`
+
+---
+
+### MODULE 3: FINANCIAL DATA ENTRY
+
+**Routes:**
+- `/financials` — fiscal year list for current company
+- `/financials/{fiscalYear}` — tabbed form for one fiscal year
+- `/financials/import` — Excel import page
+
+**Fiscal Year Selector:**
+- List all 3 years of audited data + 1 interim period
+- Show completion status (% of required fields filled)
+- Color-coded: green = verified, yellow = entered, red = incomplete
+
+**Financial Data Form (tabbed):**
+
+```
+Tab 1: Revenue & P&L
+  Fields: Sales Revenue | Direct Business Revenue | Non-Operating Income
+          COGS | Direct Expenses | Gross Profit | Operating Profit | Net Profit
+  Auto-calc: Gross Profit Margin = Gross Profit / Sales Revenue (shown inline, real-time)
+
+Tab 2: Balance Sheet
+  Fields: Total Assets | Fixed Assets | Trade Receivables | Other Receivables
+          Inventory | Cash & Equivalents | Total Liabilities | Current Liabilities
+          Long-Term Debt
+  Auto-calc: Debt-to-Assets ratio shown inline
+
+Tab 3: Equity
+  Fields: Net Worth | Paid-Up Capital | Reserve Fund | Retained Earnings | Share Premium
+  Auto-calc: Net Worth / Paid-Up Capital ratio + color indicator (red if < 50%)
+
+Tab 4: Contingent Liabilities
+  Fields: Govt Contingent Liabilities | Tax Contingent Liabilities | Other
+  Auto-calc: Total shown with real-time sum
+  Warning banner if total > 0: "Contingent liabilities will be evaluated in risk rules G-02"
+
+Tab 5: Related Party (Summary)
+  Fields: RP Revenue | RP Revenue (Govt) | RP Expenses | RP Fixed Asset Txns
+          RP Project Cost | Total Project Cost (hydro only)
+  Auto-calc: RP Revenue ratio shown inline, color-coded vs 30% threshold
+
+Tab 6: Audit Information
+  Fields: Audit Opinion (dropdown: clean/qualified/adverse/disclaimer)
+          Audit Firm Name | Firm Registration | Qualification Details
+          Qualification Amount | Emphasis of Matter
+  WARNING if adverse/disclaimer selected: "⚠️ This will trigger DQ-01 (Auto-Disqualification)"
+
+Tab 7: Restatements & Policy
+  Fields: Has Restatement (toggle) → conditional: Reason | Details | Financial Impact
+          Prior Period Equity Adj | Prior Period Adj Details
+          Accounting Policy Changed (toggle) → conditional: Regulator Directed | Details | Impact
+
+Tab 8: Sector-Specific (conditionally rendered based on company sector)
+  → Investment Company: Capital Outside Core | Policy Changed | Policy Change Count
+                        Revenue Aligned | Investments in Permitted Sectors
+  → Hydropower: IRR Rate | IRR Consistent | IRR Adjustment Impact | Other Project Investment
+                Main Project Under Construction | Completion %
+```
+
+**Real-time validation:**
+- All ratio fields show live calculation as user types
+- Red highlight if threshold exceeded
+- "Trigger Risk Evaluation" button after save → runs risk engine immediately
+
+**Excel Import:**
+```
+- Drag-and-drop zone
+- Download template button (pre-formatted XLSX for each sector)
+- Column mapping UI if headers don't match template
+- Preview table before import (show parsed values)
+- Validation errors shown per row/column
+- Import history log
+```
+
+**API:**
+```typescript
+GET    /api/companies/{id}/financials              → list all fiscal years + status
+GET    /api/companies/{id}/financials/{year}       → single year data
+POST   /api/companies/{id}/financials              → create new year
+PUT    /api/companies/{id}/financials/{year}       → update
+POST   /api/companies/{id}/financials/{year}/verify → mark verified (manager+)
+POST   /api/companies/{id}/financials/import       → Excel import
+DELETE /api/companies/{id}/financials/{year}       → soft delete (admin only)
+```
+
+---
+
+### MODULE 4: COMPLIANCE CHECKLIST
+
+**Routes:**
+- `/checklist` — full 37-item checklist for current company
+- `/checklist/{id}` — single item detail + evidence upload
+
+**Checklist Page Layout:**
+```
+Header: Progress bar (X/37 complete) | Filter: Domain | Status | Assigned To
+Domain 1 (Financial Integrity — 25%)          [8/8 pass = 100%] ▼
+  1.1  3 years audited statements available    [PASS]  ✓
+  1.2  Audit opinion clean/qualified            [FAIL]  ✗  Auto
+  1.3  Interim unaudited certified              [PENDING] ○  Due: 2081/02/15
+  ...
+Domain 2 (Revenue & Receivables — 20%)        [5/7 pass = 71%] ▼
+  ...
+```
+
+**Item Detail Modal/Drawer:**
+```
+Title: "2.1 — Trade receivables ≤ 75% of revenue"
+SEBON Rule: G-01 | Sector: All except Hotel
+Verification Method: Auto-Calculation
+─────────────────────────────────────────────
+Auto-Calculated Result:
+  Trade Receivables: NPR 45,00,000
+  Sales Revenue:     NPR 80,00,000
+  Ratio:             56.25%
+  Threshold:         75%
+  Status:            PASS ✓
+─────────────────────────────────────────────
+Evidence Documents: [+ Upload]
+Notes: [text area]
+Assigned To: [user selector]
+Due Date: [date picker]
+─────────────────────────────────────────────
+[Mark as Pass]  [Mark as Fail]  [Mark N/A]
+```
+
+**Color coding:**
+- PASS: green left border + green badge
+- FAIL: red left border + red badge
+- PARTIAL: orange left border + orange badge
+- PENDING: gray left border + gray badge
+- NOT_APPLICABLE: strikethrough text + gray
+
+**API:**
+```typescript
+GET   /api/companies/{id}/checklist           → all instances with template data
+GET   /api/companies/{id}/checklist/{itemId}  → single item detail
+PATCH /api/companies/{id}/checklist/{itemId}  → update status/notes/assignment
+POST  /api/companies/{id}/checklist/recalculate → re-run all auto-calc items
+```
+
+---
+
+### MODULE 5: RISK FLAGS
+
+**Routes:**
+- `/risk-flags` — all flags for company
+- `/risk-flags/{id}` — flag detail + resolution workflow
+
+**Risk Flags Page:**
+```
+Header stats: Critical: 2 | High: 5 | Medium: 3 | Low: 1
+Filter: Severity | Status | Rule Category | Fiscal Year
+
+Table columns:
+Rule Code | Rule Name | Severity | Status | Triggered Value | Threshold | Fiscal Year | Last Updated | Actions
+
+Row details on expand:
+  Calculation: "Trade Receivables (NPR 80L) / Revenue (NPR 90L) = 88.9% > 75% threshold"
+  SEBON Section: 1.1.1(a)
+  Auto-generated Task: "Investigate and reduce receivables concentration" → [View Task]
+  Linked Checklist: 2.1 → [View]
+```
+
+**Flag Resolution Workflow:**
+```
+Status flow: open → acknowledged → in_progress → resolved → verified
+
+open:
+  Button: [Acknowledge Flag]
+
+acknowledged (compliance officer can resolve):
+  Form: Resolution Notes (required)
+  Upload: Resolution Document
+  Button: [Submit Resolution]
+
+resolved (manager can verify):
+  Shows resolution notes + document
+  Buttons: [Verify Resolution] [Reject — Send Back]
+
+verified:
+  Grayed out. Shows verification timestamp + verifier name.
+```
+
+**Critical flag alert:**
+```
+If DQ-01 is triggered (adverse/disclaimer audit):
+  Full-page modal/banner: "⛔ DISQUALIFICATION TRIGGERED"
+  "Rule DQ-01 has been triggered. This company is automatically disqualified
+   until the underlying audit issue is resolved."
+  Actions: [View Flag] [Upload New Audit Report] [Contact Admin]
+```
+
+**API:**
+```typescript
+GET   /api/companies/{id}/risk-flags              → all flags + rule details
+GET   /api/companies/{id}/risk-flags/{flagId}     → single flag
+POST  /api/companies/{id}/risk-flags/evaluate     → trigger risk re-evaluation
+PATCH /api/companies/{id}/risk-flags/{flagId}/acknowledge
+PATCH /api/companies/{id}/risk-flags/{flagId}/resolve
+PATCH /api/companies/{id}/risk-flags/{flagId}/verify
+```
+
+---
+
+### MODULE 6: TASK MANAGEMENT
+
+**Routes:**
+- `/tasks` — all tasks (with role-based filtering)
+- `/tasks/{id}` — task detail + comments
+
+**Tasks Page:**
+```
+View switcher: Table | Kanban | Calendar
+
+Kanban columns: Created | Assigned | In Progress | Review | Complete
+Card shows: Title | Priority badge | Due date | Assignee avatar | Source tag
+
+Table columns: Title | Priority | Status | Assigned To | Due Date | Source | Linked Item | Actions
+
+Filters: Priority | Status | Assignee | Source (manual/risk_engine/expert) | Overdue only
+```
+
+**Task Detail:**
+```
+Title (editable inline)
+Priority: [dropdown]      Status: [dropdown]     Due Date: [date picker]
+Assigned To: [user picker]  Assigned By: [readonly]
+
+Description: [rich text - markdown supported]
+
+Linked Items:
+  Risk Flag: G-01 → Trade Receivables [link]
+  Checklist: 2.1 → Receivables ratio [link]
+
+Escalation:
+  Escalation Level: 0 (no escalation yet)
+  Auto-escalates in: 3 days if no progress
+
+─────────────────────────────────────────────
+Comments (thread):
+  [Avatar] User Name · 2 hours ago
+  "Started investigation. Contacted 3 key customers."
+  [Reply]
+
+  [text input + submit]
+```
+
+**Business rules:**
+- Tasks from risk_engine source cannot be deleted (only completed)
+- Overdue tasks (past due_date, not complete) get escalation_level incremented daily by cron
+- Escalation level 1 → notify manager; level 2 → notify admin; level 3 → create audit log entry
+
+**API:**
+```typescript
+GET    /api/companies/{id}/tasks       → list (with filters)
+POST   /api/companies/{id}/tasks       → create
+GET    /api/companies/{id}/tasks/{id}  → detail + comments
+PATCH  /api/companies/{id}/tasks/{id}  → update
+DELETE /api/companies/{id}/tasks/{id}  → delete (manual only)
+POST   /api/companies/{id}/tasks/{id}/comments  → add comment
+```
+
+---
+
+### MODULE 7: DOCUMENT VAULT
+
+**Routes:**
+- `/documents` — document library
+- `/documents/upload` — upload new document
+
+**Document Library:**
+```
+Category filter tabs: All | Audit Reports | Financial Statements | Legal | Expert Reports
+                      RP Evidence | Board Resolutions | SEBON Correspondence | Other
+
+Table columns: 
+  Title | Category | Fiscal Year | Version | Size | Verification Status | Uploaded By | Date | Actions
+
+Verification status badges:
+  uploaded → under_review → verified | rejected
+
+Row actions: Download | View (PDF preview) | Verify | Reject | Upload New Version
+```
+
+**Document Upload Form:**
+```
+Drag-and-drop zone (accepts: PDF, XLSX, DOCX, JPEG, PNG — max 25MB)
+Title (required)
+Category (dropdown)
+Fiscal Year (optional)
+Confidential toggle → "Only visible to admin/manager/compliance_officer/auditor/expert"
+Tags (free text)
+
+After upload:
+  SHA-256 hash computed client-side for display
+  ClamAV scan status shown: "Scanning..." → "Clean" / "⚠️ Threat Detected"
+  Verification status: "uploaded" (awaiting manager review)
+```
+
+**Versioning:**
+- Uploading same category + fiscal year = prompt "A document exists. Replace or add new version?"
+- Version history shown in document detail
+- `is_latest = true` only on newest version
+
+**API:**
+```typescript
+GET    /api/companies/{id}/documents           → list (with filters)
+POST   /api/companies/{id}/documents           → upload (multipart/form-data)
+GET    /api/companies/{id}/documents/{id}      → metadata
+GET    /api/companies/{id}/documents/{id}/download → signed download URL (MinIO presigned)
+PATCH  /api/companies/{id}/documents/{id}/verify   → verify document
+PATCH  /api/companies/{id}/documents/{id}/reject   → reject with reason
+DELETE /api/companies/{id}/documents/{id}          → soft delete (admin only)
+```
+
+---
+
+### MODULE 8: RELATED PARTY MANAGEMENT
+
+**Routes:**
+- `/related-parties` — RP register
+- `/related-parties/{id}` — RP detail + transactions
+- `/related-parties/{id}/transactions/new` — add transaction
+
+**Related Party Register:**
+```
+Table: Party Name | Relationship | PAN | Ownership % | Govt Entity | Status | Txn Count | Actions
+
+Relationship types (with icons):
+  director | shareholder (≥10%) | family member | subsidiary | associate | key management | JV
+```
+
+**Transaction Entry Form:**
+```
+Related Party: [dropdown — from register]
+Fiscal Year: [selector]
+Transaction Type: revenue | expense | asset_purchase | asset_sale | loan_given | loan_taken
+                  project_cost | service | rent | interest
+Amount (NPR): [currency input]
+Transaction Nature: [textarea — describe the transaction]
+
+Arm's Length Verification:
+  Verified: [toggle]
+  Method: comparable_price | cost_plus | resale_minus | tnmm
+  Market Price Evidence: [NPR input]
+  Price Difference %: [auto-calculated if both amounts provided]
+  Verification Document: [file upload]
+```
+
+**Summary view per fiscal year:**
+- Table showing all transactions grouped by RP
+- RP Revenue total / Sales Revenue ratio (with threshold line at 30%)
+- Warning if ratio approaching or exceeding threshold
+- Export to PDF as "Related Party Transactions Report"
+
+**API:**
+```typescript
+GET    /api/companies/{id}/related-parties                    → list
+POST   /api/companies/{id}/related-parties                    → create RP
+GET    /api/companies/{id}/related-parties/{rpId}             → detail
+PUT    /api/companies/{id}/related-parties/{rpId}             → update
+GET    /api/companies/{id}/related-parties/{rpId}/transactions → list txns
+POST   /api/companies/{id}/related-parties/{rpId}/transactions → add txn
+PUT    /api/companies/{id}/related-parties/{rpId}/transactions/{txnId} → update
+GET    /api/companies/{id}/related-parties/report             → RP report data
+```
+
+---
+
+### MODULE 9: EXPERT APPOINTMENT WORKFLOW
+
+**Routes:**
+- `/experts` — expert listing for company
+- `/experts/nominate` — nominate experts (manager only)
+- `/experts/{id}` — expert detail + DD tasks + timeline
+
+**Expert Status Flow:**
+```
+nominated (up to 3 nominees submitted to SEBON)
+    ↓ SEBON selects 1
+appointed
+    ↓ expert logs in and begins work
+active
+    ↓ expert submits report
+report_submitted
+    ↓ system marks complete
+completed
+
+(any stage) → disqualified (if 40-day deadline missed)
+```
+
+**Nomination Form (manager):**
+```
+Expert Name (English + Nepali)
+CA Certificate Number
+ICAN Membership Date
+Experience (years)
+FAFD Designation: [toggle]
+Firm Name + Registration
+Is Partner: [toggle]
+
+Conflict Declaration:
+  No prior 3yr engagement with company: [required checkbox]
+  Conflict Declaration Document: [required upload]
+  Conflict Details: [textarea if any]
+
+Nomination Rank: [1 | 2 | 3]
+```
+
+**Expert Dashboard (expert user view):**
+```
+Appointment Status: Active
+Appointed Date: 2081/03/15
+Report Deadline: 2081/04/15 (30 days)
+Days Remaining: [countdown — red if ≤ 7]
+Extension Requested: [button — available only day 28–30]
+
+DD Task Checklist (DD-01 to DD-13):
+  DD-01: Verify 3-year audited financials         [COMPLETE]
+  DD-02: Analyze receivables concentration         [IN PROGRESS]
+  DD-03: Related party transaction verification    [PENDING]
+  ...
+  DD-13: Review projected financial statements     [NOT STARTED]
+
+Submit Report: [Upload report doc] [Submit for review]
+```
+
+**Timeline visualization:**
+```
+Appointed ──── Day 1
+               │
+               │ (working)
+               │
+Day 28 ─────── Extension window opens (if report not submitted)
+Day 30 ─────── Deadline
+               │
+Day 30–40 ──── Extension period (if requested + approved)
+               │
+Day 40 ─────── HARD DEADLINE → Escalate to SEBON
+```
+
+**API:**
+```typescript
+GET    /api/companies/{id}/experts             → list nominations/appointments
+POST   /api/companies/{id}/experts/nominate    → submit 1–3 nominees
+PATCH  /api/companies/{id}/experts/{id}/appoint → appoint (admin — SEBON action)
+PATCH  /api/companies/{id}/experts/{id}/extend  → request extension
+POST   /api/companies/{id}/experts/{id}/submit-report → submit report + doc
+GET    /api/companies/{id}/experts/{id}/dd-tasks → DD task list
+PATCH  /api/companies/{id}/experts/{id}/dd-tasks/{ddId} → update DD task
+```
+
+---
+
+### MODULE 10: IPO READINESS SCORE
+
+**Routes:**
+- `/score` — current score + breakdown
+- `/score/simulate` — what-if simulator
+- `/score/history` — score trend over time
+
+**Score Page Layout:**
+
+**Top: Score Hero**
+```
+┌─────────────────────────────────────────────────────┐
+│  IPO Readiness Score                                │
+│                                                     │
+│       82.4 / 100     [Nearly Ready]                 │
+│  ████████████████░░░░  82%                          │
+│                                                     │
+│  Base Score: 88.5  × Penalty: 0.93                  │
+│  Critical Flags: 0  Active Flags: 8                 │
+│  Last Updated: 2 minutes ago  [Recalculate]         │
+└─────────────────────────────────────────────────────┘
+```
+
+**Domain Breakdown Table:**
+```
+Domain                    | Weight | Raw Score | Weighted | Items (Pass/Total)
+──────────────────────────┼────────┼───────────┼──────────┼────────────────────
+Financial Integrity       | 25%    | 87.5      | 21.9     | 7/8
+Revenue & Receivables     | 20%    | 71.4      | 14.3     | 5/7
+Related Party             | 15%    | 100.0     | 15.0     | 4/4
+Governance & Legal        | 15%    | 66.7      | 10.0     | 4/6
+Contingent Liabilities    | 10%    | 80.0      | 8.0      | 4/5
+Expert Due Diligence      | 10%    | 69.2      | 6.9      | 9/13
+Projections & Going Conc. | 5%     | 66.7      | 3.3      | 2/3
+──────────────────────────┼────────┼───────────┼──────────┼────────────────────
+TOTAL                     | 100%   |           | 79.4     |
+Penalty Multiplier        |        |           | × 0.93   |
+FINAL SCORE               |        |           | 73.8     |
+```
+
+**Score Status Thresholds:**
+```
+≥ 85 AND no critical flags → ipo_ready      (green)
+70–84 OR < 3 critical flags → nearly_ready  (yellow)
+50–69 OR 3–5 critical flags → at_risk       (orange)
+< 50 OR > 5 critical flags  → not_ready     (red)
+DQ-01 triggered             → disqualified  (violet)
+```
+
+**What-If Simulator:**
+```
+"What if I resolve these issues?"
+[Checkbox list of open risk flags]
+[Checkbox list of failing checklist items]
+→ Projected Score: 91.2 (+8.8)
+→ Projected Status: IPO Ready ✓
+→ Actions needed: [list with effort estimates]
+```
+
+**Score History Chart:**
+- Line chart: 90-day score trend
+- Dots with tooltips on each snapshot
+- Annotations for major events (flag resolved, data updated, expert appointed)
+
+**Score Calculation Engine (implement in `/packages/score-engine`):**
+```typescript
+interface ScoreResult {
+  overallScore: number;        // 0–100
+  status: ScoreStatus;
+  baseScore: number;
+  penaltyMultiplier: number;
+  domainScores: Record<number, number>;  // domain 1–7 → score
+  domainDetails: Record<number, DomainDetail[]>;
+  criticalFlagCount: number;
+}
+
+function calculateScore(
+  checklistInstances: ChecklistInstance[],
+  riskFlags: RiskFlag[]
+): ScoreResult {
+  // Step 1: Calculate domain scores
+  const domainWeights = { 1: 0.25, 2: 0.20, 3: 0.15, 4: 0.15, 5: 0.10, 6: 0.10, 7: 0.05 };
+  
+  // For each domain: (passing items / total applicable items) × 100
+  const domainScores = {};
+  for (const [domain, weight] of Object.entries(domainWeights)) {
+    const items = checklistInstances.filter(i => i.template.domainNumber === Number(domain));
+    const passing = items.filter(i => i.status === 'pass').length;
+    domainScores[domain] = items.length > 0 ? (passing / items.length) * 100 : 0;
+  }
+
+  // Step 2: Weighted sum
+  let baseScore = 0;
+  for (const [domain, weight] of Object.entries(domainWeights)) {
+    baseScore += domainScores[domain] * weight;
+  }
+
+  // Step 3: Penalty multiplier
+  const criticalFlags = riskFlags.filter(f => f.severity === 'critical' && f.status !== 'verified');
+  const highFlags = riskFlags.filter(f => f.severity === 'high' && f.status !== 'verified');
+  const mediumFlags = riskFlags.filter(f => f.severity === 'medium' && f.status !== 'verified');
+
+  let penaltyMultiplier = 1.0;
+  penaltyMultiplier -= criticalFlags.length * 0.10;
+  penaltyMultiplier -= highFlags.length * 0.04;
+  penaltyMultiplier -= mediumFlags.length * 0.01;
+  penaltyMultiplier = Math.max(0, penaltyMultiplier);
+
+  const overallScore = Math.min(100, baseScore * penaltyMultiplier);
+
+  // Step 4: Determine status
+  const disqualified = riskFlags.some(f => f.rule.isDisqualifier && f.status !== 'verified');
+  let status: ScoreStatus;
+  if (disqualified) status = 'disqualified';
+  else if (overallScore >= 85 && criticalFlags.length === 0) status = 'ipo_ready';
+  else if (overallScore >= 70) status = 'nearly_ready';
+  else if (overallScore >= 50) status = 'at_risk';
+  else status = 'not_ready';
+
+  return { overallScore, status, baseScore, penaltyMultiplier, domainScores, criticalFlagCount: criticalFlags.length };
+}
+```
+
+---
+
+### MODULE 11: RISK ENGINE
+
+**Location:** `/packages/risk-engine`
+
+**Trigger points:**
+1. After financial data save/update
+2. After financial data verification
+3. Manual trigger by manager
+4. Daily cron at midnight NPT
+
+```typescript
+// packages/risk-engine/evaluator.ts
+
+interface RuleEvaluationContext {
+  company: Company;
+  financialData: FinancialData[];  // all years, sorted newest first
+  latestAudited: FinancialData;
+  previousYear: FinancialData | null;
+  threeYearAvg: Record<string, number>;  // field → 3yr average
+}
+
+async function evaluateAllRules(companyId: string): Promise<void> {
+  const ctx = await buildContext(companyId);
+  const rules = await getRulesForSector(ctx.company.sector);
+
+  for (const rule of rules) {
+    const result = evaluateRule(rule, ctx);
+    
+    if (result.triggered) {
+      await upsertFlag(companyId, rule, result);
+      await createAutoTask(companyId, rule, result);
+      await updateChecklistItem(companyId, rule.linkedChecklistItems, 'fail');
+    } else {
+      await resolveExistingFlag(companyId, rule.id, 'auto_resolved');
+    }
+  }
+
+  await recalculateScore(companyId);
+}
+
+function evaluateRule(rule: RiskRule, ctx: RuleEvaluationContext): EvaluationResult {
+  const logic = rule.evaluationLogic;
+  
+  switch (logic.type) {
+    case 'ratio': {
+      const period = logic.period === '3yr' ? ctx.threeYearAvg : { 
+        [logic.numerator]: ctx.latestAudited[logic.numerator], 
+        [logic.denominator]: ctx.latestAudited[logic.denominator] 
+      };
+      const ratio = period[logic.denominator] > 0 
+        ? period[logic.numerator] / period[logic.denominator] 
+        : 0;
+      const triggered = compareWithOperator(ratio, logic.threshold, logic.operator);
+      return { triggered, value: ratio, threshold: logic.threshold };
+    }
+
+    case 'check_enum': {
+      const value = ctx.latestAudited[logic.field];
+      const triggered = logic.disqualifyValues.includes(value);
+      return { triggered, value, detail: `Audit opinion: ${value}` };
+    }
+
+    case 'boolean_compound': {
+      const triggered = logic.conditions.every(c => ctx.latestAudited[c.field] === c.equals);
+      return { triggered };
+    }
+
+    case 'three_year_avg_ratio': {
+      // Calculate numerator and denominator over 3 years
+      const years = ctx.financialData.slice(0, 3);
+      if (years.length < 3) return { triggered: false, detail: 'Insufficient data' };
+      
+      const avgNumerator = eval_expression(logic.numerator, years);  // safe eval
+      const avgDenominator = years.reduce((s, y) => s + (y[logic.denominator] ?? 0), 0) / 3;
+      const ratio = avgDenominator > 0 ? avgNumerator / avgDenominator : 0;
+      const triggered = compareWithOperator(ratio, logic.threshold, logic.operator);
+      return { triggered, value: ratio, threshold: logic.threshold };
+    }
+
+    case 'adjustment_check': {
+      const adjusted = (ctx.latestAudited[logic.from] ?? 0) - (ctx.latestAudited[logic.subtract] ?? 0);
+      const threshold = calculateRequiredNetWorth(ctx.company);
+      const triggered = adjusted < threshold;
+      return { triggered, value: adjusted, threshold };
+    }
+  }
+}
+```
+
+---
+
+### MODULE 12: NOTIFICATIONS
+
+**In-app notification bell (top bar):**
+- Unread count badge
+- Dropdown with last 10 notifications
+- Mark all read button
+- "View all" → `/notifications` page
+
+**Notification types and channels:**
+```typescript
+const NOTIFICATION_CONFIG = {
+  flag_triggered:          { channels: ['in_app'],               severity: 'high' },
+  flag_critical:           { channels: ['in_app', 'email'],      severity: 'critical' },
+  task_overdue:            { channels: ['in_app', 'email'],      severity: 'medium' },
+  task_escalated:          { channels: ['in_app', 'email', 'sms'], severity: 'high' },
+  expert_deadline_warning: { channels: ['in_app', 'email'],      severity: 'medium' },
+  expert_overdue:          { channels: ['in_app', 'email', 'sms'], severity: 'high' },
+  document_verified:       { channels: ['in_app'],               severity: 'low' },
+  document_rejected:       { channels: ['in_app', 'email'],      severity: 'medium' },
+  score_changed:           { channels: ['in_app'],               severity: 'low' },
+  disqualification:        { channels: ['in_app', 'email', 'sms'], severity: 'critical' },
+};
+```
+
+**Email provider:** Nodemailer + SMTP (configurable)
+**SMS provider:** Sparrow SMS Nepal API
+```typescript
+// Sparrow SMS API
+const SMS_API = 'https://api.sparrowsms.com/v2/sms/';
+// POST with: token, from, to, text
+```
+
+**Notification preferences page (`/settings/notifications`):**
+- Toggle per notification type per channel
+- Quiet hours setting (e.g., no SMS between 10pm–7am NPT)
+
+---
+
+### MODULE 13: REPORTS
+
+**Routes:**
+- `/reports` — available reports list
+- `/reports/generate` — generate report
+
+**Available Reports:**
+```
+1. IPO Readiness Report
+   - Overall score + domain breakdown
+   - All checklist items with status
+   - Open risk flags with resolution status
+   - Recommendations section
+   Format: PDF (Puppeteer)
+
+2. Financial Data Summary
+   - 3-year comparative financial tables
+   - Computed ratios + threshold comparison
+   - Trend charts (inline in PDF)
+   Format: PDF or XLSX
+
+3. Related Party Transactions Report
+   - RP register
+   - All transactions by fiscal year
+   - Arm's length verification status
+   - RP ratio calculations
+   Format: PDF
+
+4. Expert Due Diligence Report
+   - Expert details + appointment timeline
+   - DD task completion status
+   - Expert's submitted report (attached)
+   Format: PDF
+
+5. Submission Readiness Checklist
+   - All 37 items with current status
+   - Documents checklist (required vs uploaded)
+   - Blocking issues list
+   - Go/No-Go recommendation
+   Format: PDF
+```
+
+**Report Generation:**
+```typescript
+// API route: POST /api/companies/{id}/reports/generate
+// Body: { reportType, fiscalYears, includeCharts }
+
+// Server-side: use Puppeteer to render React component → PDF
+import puppeteer from 'puppeteer';
+
+async function generatePDF(html: string): Promise<Buffer> {
+  const browser = await puppeteer.launch({ headless: 'new' });
+  const page = await browser.newPage();
+  await page.setContent(html, { waitUntil: 'networkidle0' });
+  const pdf = await page.pdf({ 
+    format: 'A4', 
+    printBackground: true,
+    margin: { top: '20mm', right: '15mm', bottom: '20mm', left: '15mm' }
+  });
+  await browser.close();
+  return pdf;
+}
+```
+
+---
+
+### MODULE 14: AUDIT LOG
+
+**Route:** `/audit-log`
+
+**Audit Log Page:**
+```
+Filter bar: User | Action type | Entity type | Date range | Company
+Export button: CSV | XLSX
+
+Table columns:
+  Timestamp | User | Action | Entity Type | Entity ID | IP Address | Changes
+
+Row expand: Shows full before/after JSON diff (visual diff highlighting)
+```
+
+**Implementation — log every write operation:**
+```typescript
+// lib/audit.ts
+interface AuditEntry {
+  companyId: string;
+  userId: string;
+  userEmail: string;
+  action: string;        // 'financial_data.update', 'risk_flag.resolve', etc.
+  entityType: string;    // 'financial_data', 'task', 'document', etc.
+  entityId: string;
+  changes: Record<string, { before: unknown; after: unknown }>;
+  ipAddress: string;
+  userAgent: string;
+  sessionId: string;
+}
+
+// In every API route handler — after successful DB mutation:
+await logAudit({
+  companyId: params.companyId,
+  userId: session.userId,
+  action: 'financial_data.update',
+  entityType: 'financial_data',
+  entityId: financialData.id,
+  changes: computeDiff(originalData, updatedData),
+  ipAddress: request.ip,
+  userAgent: request.headers['user-agent'],
+});
+```
+
+---
+
+### MODULE 15: USER MANAGEMENT
+
+**Routes:** `/users` (admin only)
+
+**User List:**
+```
+Table: Name | Email | Role(s) | Companies | Last Login | Status | Actions
+Filter: Role | Status | Company
+Actions: Edit | Deactivate | Reset Password | View Login History
+```
+
+**User Detail/Edit:**
+```
+Profile: Name | Email | Phone
+Role Assignment: per company — add/remove company-role pairs
+Account Status: Active/Inactive/Locked
+Login History: last 10 logins with IP + result
+Force Password Reset: [button]
+```
+
+---
+
+## ⚙️ CRON JOBS
+
+**Schedule all jobs in `/jobs` directory using `node-cron` or Vercel Cron:**
+
+```typescript
+// Task Escalation — runs daily at 8 AM NPT (UTC+5:45 → 02:15 UTC)
+'15 2 * * *'  → task-escalation.job.ts
+
+// Expert Deadline Monitor — runs daily at 9 AM NPT
+'15 3 * * *'  → expert-deadline.job.ts
+
+// Daily Score Snapshot — runs at midnight NPT
+'15 18 * * *' → daily-score-snapshot.job.ts  // 18:15 UTC = 00:00 NPT
+
+// Notification Dispatcher — runs every 5 minutes
+'*/5 * * * *' → notification-dispatcher.job.ts
+```
+
+---
+
+## 🔒 SECURITY REQUIREMENTS
+
+**Must implement all of the following:**
+
+1. **Authentication:** JWT + httpOnly cookies, refresh token rotation
+2. **Authorization:** Check permissions on EVERY API route — no exceptions
+3. **Input validation:** Zod schema validation on all API inputs
+4. **SQL injection:** Prisma parameterized queries only — never raw string interpolation
+5. **XSS protection:** React escapes by default; sanitize any rich text with DOMPurify
+6. **CSRF protection:** SameSite=Strict cookie + custom header check for mutations
+7. **Rate limiting:** 10 req/min on auth routes, 100 req/min on API routes (via Redis)
+8. **File upload security:** 
+   - Validate MIME type server-side (not just extension)
+   - ClamAV scan before storing in MinIO
+   - SHA-256 hash stored and verified on download
+9. **Sensitive data:** Never log passwords, tokens, or financial data
+10. **Audit logging:** All write operations logged with user + timestamp + IP
+11. **Password policy:** bcrypt (cost factor 12), require change every 90 days
+12. **Account lockout:** Lock after 5 failed attempts, exponential backoff
+13. **HTTPS only:** Enforce via HSTS header
+14. **Security headers:** CSP, X-Frame-Options, X-Content-Type-Options
+
+---
+
+## 🌏 NEPAL-SPECIFIC REQUIREMENTS
+
+**Bikram Sambat (BS) Calendar:**
+```typescript
+// lib/nepali-date.ts
+// Use 'nepali-date-converter' npm package
+import NepaliDate from 'nepali-date-converter';
+
+export function adToBs(date: Date): string {
+  const nd = new NepaliDate(date);
+  return `${nd.getYear()}/${nd.getMonth().toString().padStart(2,'0')}/${nd.getDate().toString().padStart(2,'0')}`;
+}
+
+export function bsToAd(bsDate: string): Date {
+  const [year, month, day] = bsDate.split('/').map(Number);
+  const nd = new NepaliDate(year, month - 1, day);
+  return nd.toJsDate();
+}
+
+// All date inputs: show BS date prominently, AD date in smaller text below
+// Fiscal year format: "2080/81" (BS) — display alongside "2023/24 (AD)"
+```
+
+**Currency formatting (Nepali lakh/crore system):**
+```typescript
+// lib/currency.ts
+export function formatNPR(amount: number): string {
+  if (amount >= 10_000_000) return `NPR ${(amount / 10_000_000).toFixed(2)} Cr`;
+  if (amount >= 100_000) return `NPR ${(amount / 100_000).toFixed(2)} L`;
+  return `NPR ${amount.toLocaleString('en-IN')}`;
+}
+
+export function formatNPRFull(amount: number): string {
+  return `NPR ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+}
+// en-IN locale gives: 1,23,45,678.00 (Nepali comma formatting)
+```
+
+**Timezone:** All times stored in UTC, displayed in Asia/Kathmandu (UTC+5:45)
+```typescript
+import { formatInTimeZone } from 'date-fns-tz';
+const NPT_TZ = 'Asia/Kathmandu';
+export const formatNPT = (date: Date) => formatInTimeZone(date, NPT_TZ, 'yyyy-MM-dd HH:mm');
+```
+
+**Language toggle (Phase 3):**
+- Store Nepali text fields in `_nepali` columns
+- UI toggle: EN / नेपाली
+- Use `next-i18next` for UI strings
+
+---
+
+## 📦 ENVIRONMENT VARIABLES
+
+```env
+# App
+NEXT_PUBLIC_APP_URL=https://ircms.yourdomain.com
+NODE_ENV=production
+
+# Database
+DATABASE_URL=postgresql://ircms_user:password@localhost:5432/ircms
+DIRECT_URL=postgresql://ircms_user:password@localhost:5432/ircms
+
+# Auth
+JWT_SECRET=minimum-32-char-random-secret-here
+JWT_ACCESS_EXPIRY=15m
+JWT_REFRESH_EXPIRY=7d
+
+# Email (SMTP)
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=noreply@ircms.com
+SMTP_PASS=smtp_password
+SMTP_FROM="IRCMS <noreply@ircms.com>"
+
+# SMS (Sparrow SMS Nepal)
+SPARROW_SMS_TOKEN=your_sparrow_token
+SPARROW_SMS_FROM=IRCMS
+
+# File Storage (MinIO)
+MINIO_ENDPOINT=localhost
+MINIO_PORT=9000
+MINIO_ACCESS_KEY=minio_access_key
+MINIO_SECRET_KEY=minio_secret_key
+MINIO_BUCKET=ircms-documents
+MINIO_USE_SSL=false
+
+# Redis
+REDIS_URL=redis://localhost:6379
+
+# ClamAV
+CLAMD_HOST=localhost
+CLAMD_PORT=3310
+
+# Monitoring
+PROMETHEUS_PORT=9091
+```
+
+---
+
+## 🧪 TESTING REQUIREMENTS
+
+**Unit tests (Jest + testing-library):**
+- Risk engine: test all 28 rules with boundary conditions
+- Score engine: test all threshold/status combinations
+- Form validation: test all Zod schemas
+- Utility functions: currency formatting, date conversion
+
+**Integration tests (Supertest):**
+- All API routes: happy path + auth failure + permission failure
+- Financial data import: valid + invalid XLSX
+- Risk evaluation: trigger + auto-task creation + checklist update
+
+**E2E tests (Playwright):**
+- Full compliance officer workflow: login → enter financials → view flags → resolve flag
+- Expert workflow: login → complete DD tasks → submit report
+- Manager workflow: assign task → approve resolution → generate report
+
+**Test data:**
+```typescript
+// tests/fixtures/company.fixture.ts
+export const testCompany = {
+  name: 'Nepal Test Manufacturing Ltd',
+  sector: 'manufacturing',
+  // ... full data
+};
+
+export const testFinancialData = {
+  '2080/81': { salesRevenue: 45_000_000, tradeReceivables: 38_000_000, /* triggers G-01 */ },
+  '2079/80': { salesRevenue: 38_000_000, /* ... */ },
+  '2078/79': { salesRevenue: 31_000_000, /* ... */ },
+};
+```
+
+---
+
+## 🚀 DEVELOPMENT SETUP
+
+```bash
+# 1. Clone and install
+git clone https://github.com/yourorg/ircms.git
+cd ircms
+npm install
+
+# 2. Set up PostgreSQL
+createdb ircms_dev
+cp .env.example .env.local
+# Fill in DATABASE_URL
+
+# 3. Run migrations + seed
+npx prisma migrate dev
+npx prisma db seed
+
+# 4. Start development
+npm run dev   # Starts Next.js on port 3000
+
+# 5. Run cron jobs locally (separate terminal)
+npm run jobs
+
+# 6. Run tests
+npm test
+npm run test:e2e
+```
+
+**Seed data to generate:**
+- 6 users (one per role) with test passwords
+- 3 sample companies (1 general, 1 manufacturing, 1 hydropower)
+- 3 years of financial data per company
+- Pre-seeded checklist instances
+- Sample risk flags (some open, some resolved)
+- Sample tasks and documents
+
+---
+
+## 📊 PERFORMANCE TARGETS
+
+| Metric | Target |
+|--------|--------|
+| Dashboard load time | < 1.5s (LCP) |
+| Financial data form save | < 500ms |
+| Risk evaluation (all rules) | < 2s |
+| Score recalculation | < 500ms |
+| PDF report generation | < 10s |
+| Document upload (10MB) | < 5s |
+| API p99 response time | < 800ms |
+| Concurrent users | 50 simultaneous |
+
+**Optimization strategies:**
+- Prisma: use `select` to avoid overfetching, `include` only when needed
+- Next.js: ISR for static pages, React Server Components where possible
+- Charts: lazy-load Recharts, only render when visible
+- Images: Next.js Image component with WebP
+- Caching: Redis for score snapshots (invalidate on data change)
+- DB indexes: all defined in migrations (enforce via Prisma `@@index`)
+
+---
+
+## 🎯 IMPLEMENTATION ORDER
+
+Follow this exact sequence to avoid dependency issues:
+
+```
+Week 1–2:  [FOUNDATION]
+  ✓ Project scaffold (Next.js 14 App Router + TypeScript)
+  ✓ Tailwind CSS + design system tokens
+  ✓ PostgreSQL + Prisma schema + migrations 001–004
+  ✓ JWT authentication (login/logout/refresh/me)
+  ✓ Middleware + permission guards
+  ✓ Sidebar layout + navigation
+
+Week 3–4:  [CORE DATA]
+  ✓ Company CRUD (list + create wizard + detail)
+  ✓ Financial data entry forms (all 8 tabs)
+  ✓ Excel import + field mapping
+  ✓ Audit logging middleware
+
+Week 5–6:  [CHECKLIST + RISK]
+  ✓ Checklist seeding + instance generation
+  ✓ Checklist UI (domain grouped + item detail)
+  ✓ Risk rules seeding (28 rules)
+  ✓ Risk engine v1 (ratio + boolean + check_enum types)
+  ✓ Risk flags UI
+
+Week 7:    [SCORE + DASHBOARD]
+  ✓ Score engine v1
+  ✓ Dashboard page (all widgets)
+  ✓ Score page + domain breakdown
+
+Week 8:    [TASKS + DOCUMENTS]
+  ✓ Task CRUD + Kanban view
+  ✓ Task comments
+  ✓ Document upload (MinIO integration)
+  ✓ Document verification workflow
+  ✓ In-app notifications
+
+Week 9–10: [ADVANCED RULES]
+  ✓ Remaining risk rules (3yr avg, combined adjustment, sector-specific)
+  ✓ Related party module
+  ✓ RP report generation
+
+Week 11–12: [EXPERTS + NOTIFICATIONS]
+  ✓ Expert nomination + appointment workflow
+  ✓ DD task templates + expert dashboard
+  ✓ Email notifications (SMTP)
+  ✓ SMS notifications (Sparrow SMS)
+  ✓ Expert deadline cron
+
+Week 13–14: [REPORTS + SIMULATION]
+  ✓ PDF report generation (all 5 report types)
+  ✓ What-if score simulator
+  ✓ Score trend chart
+  ✓ Submission readiness check
+
+Week 15–16: [HARDENING]
+  ✓ Full test coverage
+  ✓ Security audit + pen test
+  ✓ Performance optimization
+  ✓ Production deployment (PM2 + Nginx + SSL)
+```
+
+---
+
+## ✅ DEFINITION OF DONE (per feature)
+
+Before marking any feature complete, verify:
+- [ ] All API routes have Zod validation on inputs
+- [ ] All API routes check authentication AND permissions
+- [ ] All write operations create audit log entries
+- [ ] UI shows loading states (skeleton, not spinner)
+- [ ] UI shows error states with actionable messages
+- [ ] Form shows inline validation errors
+- [ ] Empty states have helpful CTAs
+- [ ] All financial figures formatted as NPR with proper Nepali comma notation
+- [ ] All dates shown in both BS and AD formats
+- [ ] Responsive on mobile (min-width: 375px)
+- [ ] Dark mode supported
+- [ ] Unit test written for business logic
+- [ ] API integration test written
+
+---
+
+*This master prompt is self-contained. A developer following it in sequence will produce a fully functional IRCMS system with no ambiguity.*
+
+*Generated by Claude for IRCMS v1.0 | April 2026*

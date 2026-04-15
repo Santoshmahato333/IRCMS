@@ -1,0 +1,487 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  admin
+  manager
+  compliance_officer
+  auditor
+  staff
+  expert
+}
+
+enum CompanyStatus {
+  active
+  preparing
+  submitted
+  under_review
+  approved
+  rejected
+}
+
+enum PeriodType {
+  audited
+  interim_unaudited
+}
+
+enum ChecklistStatus {
+  pass
+  fail
+  partial
+  pending
+  not_applicable
+}
+
+enum FlagSeverity {
+  critical
+  high
+  medium
+  low
+}
+
+enum FlagStatus {
+  open
+  acknowledged
+  in_progress
+  resolved
+  verified
+}
+
+enum NotificationChannel {
+  in_app
+  email
+  sms
+}
+
+enum NotificationType {
+  flag_triggered
+  flag_critical
+  task_overdue
+  task_escalated
+  expert_deadline_warning
+  expert_overdue
+  document_verified
+  document_rejected
+  score_changed
+  disqualification
+}
+
+enum RelatedPartyRelationship {
+  director
+  shareholder
+  family_member
+  subsidiary
+  associate
+  key_management
+  jv
+}
+
+enum RelatedPartyTransactionType {
+  revenue
+  expense
+  asset_purchase
+  asset_sale
+  loan_given
+  loan_taken
+  project_cost
+  service
+  rent
+  interest
+}
+
+enum ExpertStatus {
+  nominated
+  appointed
+  active
+  report_submitted
+  completed
+  disqualified
+}
+
+enum TaskPriority {
+  critical
+  high
+  medium
+  low
+}
+
+enum TaskStatus {
+  assigned
+  in_progress
+  review
+  blocked
+  done
+  cancelled
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  fullName      String   @map("full_name")
+  phone         String?  @db.VarChar(20)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  roles         UserRoleAssignment[]
+  companyUsers   CompanyUser[]
+  sessions      AuthSession[]
+  passwordResets PasswordResetToken[]
+  financialDataEntry FinancialData[] @relation("FinancialDataEntry")
+  financialDataVerified FinancialData[] @relation("FinancialDataVerified")
+  notifications     Notification[]
+  notificationPreferences NotificationPreference[]
+  auditLogs         AuditLog[]
+  assignedTasks     Task[]          @relation("TaskAssignee")
+  taskComments      TaskComment[]   @relation("TaskCommentAuthor")
+
+  @@map("users")
+}
+
+model Company {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String        @db.VarChar(255)
+  sector      String        @db.VarChar(100)
+  status      CompanyStatus @default(active)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  users       CompanyUser[]
+  financialData FinancialData[]
+  checklistTemplates ChecklistTemplate[]
+  checklistInstances ChecklistInstance[]
+  riskRules RiskRule[]
+  riskFlags RiskFlag[]
+  relatedParties RelatedParty[]
+  relatedPartyTransactions RelatedPartyTransaction[]
+  expertAppointments ExpertAppointment[]
+  tasks       Task[]
+  notifications Notification[]
+  auditLogs AuditLog[]
+
+  @@map("companies")
+}
+
+model CompanyUser {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      UserRole
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@map("company_users")
+}
+
+model UserRoleAssignment {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      UserRole
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@map("user_role_assignments")
+}
+
+model AuthSession {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  refreshTokenHash String @map("refresh_token_hash")
+  userAgent      String?  @map("user_agent")
+  ipAddress      String?   @map("ip_address")
+  isRevoked      Boolean  @default(false) @map("is_revoked")
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+model PasswordResetToken {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  tokenHash     String   @map("token_hash")
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz
+  usedAt        DateTime? @map("used_at") @db.Timestamptz
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model FinancialData {
+  id           String      @id @default(uuid()) @db.Uuid
+  companyId    String      @map("company_id") @db.Uuid
+  fiscalYear   String      @map("fiscal_year") @db.VarChar(10)
+  periodType   PeriodType  @map("period_type")
+  salesRevenue Decimal?    @map("sales_revenue") @db.Decimal(18, 2)
+  totalAssets  Decimal?    @map("total_assets") @db.Decimal(18, 2)
+  netWorth     Decimal?    @map("net_worth") @db.Decimal(18, 2)
+  notes        String?
+  dataEntryBy  String?     @map("data_entry_by") @db.Uuid
+  verifiedBy   String?     @map("verified_by") @db.Uuid
+  verifiedAt   DateTime?   @map("verified_at") @db.Timestamptz
+  isVerified   Boolean     @default(false) @map("is_verified")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dataEntryUser User?      @relation("FinancialDataEntry", fields: [dataEntryBy], references: [id])
+  verifier     User?       @relation("FinancialDataVerified", fields: [verifiedBy], references: [id])
+
+  @@unique([companyId, fiscalYear, periodType])
+  @@map("financial_data")
+}
+
+model ChecklistTemplate {
+  id          String           @id @default(uuid()) @db.Uuid
+  companyId   String           @map("company_id") @db.Uuid
+  code        String           @db.VarChar(50)
+  title       String           @db.VarChar(255)
+  domainNumber Int             @map("domain_number")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  instances   ChecklistInstance[]
+
+  @@unique([companyId, code])
+  @@map("checklist_templates")
+}
+
+model ChecklistInstance {
+  id           String          @id @default(uuid()) @db.Uuid
+  companyId    String          @map("company_id") @db.Uuid
+  templateId   String          @map("template_id") @db.Uuid
+  status       ChecklistStatus @default(pending)
+  notes        String?
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  company      Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  template     ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, templateId])
+  @@map("checklist_instances")
+}
+
+model RiskRule {
+  id           String   @id @default(uuid()) @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  code         String   @db.VarChar(50)
+  name         String   @db.VarChar(255)
+  severity     FlagSeverity
+  isDisqualifier Boolean @default(false) @map("is_disqualifier")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  flags        RiskFlag[]
+
+  @@unique([companyId, code])
+  @@map("risk_rules")
+}
+
+model RiskFlag {
+  id           String      @id @default(uuid()) @db.Uuid
+  companyId    String      @map("company_id") @db.Uuid
+  ruleId       String      @map("rule_id") @db.Uuid
+  status       FlagStatus  @default(open)
+  severity     FlagSeverity
+  triggeredValue String?   @map("triggered_value")
+  threshold    String?
+  lastUpdatedAt DateTime   @default(now()) @map("last_updated_at") @db.Timestamptz
+
+  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  rule         RiskRule    @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("risk_flags")
+}
+
+model RelatedParty {
+  id             String                  @id @default(uuid()) @db.Uuid
+  companyId      String                  @map("company_id") @db.Uuid
+  name           String                  @db.VarChar(255)
+  relationship   RelatedPartyRelationship
+  pan            String?                 @db.VarChar(20)
+  ownershipPct   Decimal?                @map("ownership_pct") @db.Decimal(5, 2)
+  isGovtEntity   Boolean                 @default(false) @map("is_govt_entity")
+  status         String                  @default("active")
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  company        Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  transactions   RelatedPartyTransaction[]
+
+  @@index([companyId])
+  @@map("related_parties")
+}
+
+model RelatedPartyTransaction {
+  id                   String                         @id @default(uuid()) @db.Uuid
+  companyId            String                         @map("company_id") @db.Uuid
+  relatedPartyId       String                         @map("related_party_id") @db.Uuid
+  fiscalYear           String                         @map("fiscal_year") @db.VarChar(10)
+  transactionType      RelatedPartyTransactionType    @map("transaction_type")
+  amount               Decimal                        @db.Decimal(18, 2)
+  nature               String?                        @map("transaction_nature")
+  armLengthVerified    Boolean                        @default(false) @map("arm_length_verified")
+  method               String?
+  marketPriceEvidence  Decimal?                       @map("market_price_evidence") @db.Decimal(18, 2)
+  priceDifferencePct   Decimal?                       @map("price_difference_pct") @db.Decimal(5, 2)
+  verificationDocument String?                        @map("verification_document")
+  createdAt            DateTime                       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
+
+  company              Company                        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  relatedParty         RelatedParty                   @relation(fields: [relatedPartyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, fiscalYear])
+  @@map("related_party_transactions")
+}
+
+model ExpertAppointment {
+  id              String       @id @default(uuid()) @db.Uuid
+  companyId       String       @map("company_id") @db.Uuid
+  name            String       @db.VarChar(255)
+  nameNepali      String?      @map("name_nepali") @db.VarChar(255)
+  caCertificateNo String?      @map("ca_certificate_no") @db.VarChar(100)
+  membershipDate  DateTime?    @map("membership_date") @db.Date
+  experienceYears Int?         @map("experience_years")
+  status          ExpertStatus @default(nominated)
+  nominationRank  Int?         @map("nomination_rank")
+  appointedAt     DateTime?    @map("appointed_at") @db.Timestamptz
+  reportDeadline  DateTime?    @map("report_deadline") @db.Timestamptz
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  company         Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ddTasks         ExpertDDTask[]
+
+  @@index([companyId])
+  @@map("expert_appointments")
+}
+
+model ExpertDDTask {
+  id                 String           @id @default(uuid()) @db.Uuid
+  expertAppointmentId String          @map("expert_appointment_id") @db.Uuid
+  code               String           @db.VarChar(50)
+  title              String           @db.VarChar(255)
+  status             String           @default("pending")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  expertAppointment  ExpertAppointment @relation(fields: [expertAppointmentId], references: [id], onDelete: Cascade)
+
+  @@unique([expertAppointmentId, code])
+  @@map("expert_dd_tasks")
+}
+
+model Task {
+  id          String       @id @default(uuid()) @db.Uuid
+  companyId   String       @map("company_id") @db.Uuid
+  title       String       @db.VarChar(255)
+  description String?
+  priority    TaskPriority @default(medium)
+  status      TaskStatus   @default(assigned)
+  dueDate     DateTime?    @map("due_date") @db.Date
+  assignedTo  String?      @map("assigned_to") @db.Uuid
+  completedAt DateTime?    @map("completed_at") @db.Timestamptz
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  assignee    User?        @relation("TaskAssignee", fields: [assignedTo], references: [id], onDelete: SetNull)
+  comments    TaskComment[]
+
+  @@index([companyId, status])
+  @@map("tasks")
+}
+
+model TaskComment {
+  id        String   @id @default(uuid()) @db.Uuid
+  taskId    String   @map("task_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  body      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User     @relation("TaskCommentAuthor", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@map("task_comments")
+}
+
+model Notification {
+  id          String            @id @default(uuid()) @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  companyId   String?           @map("company_id") @db.Uuid
+  type        NotificationType
+  channel     NotificationChannel @default(in_app)
+  title       String            @db.VarChar(255)
+  body        String?
+  isRead      Boolean           @default(false) @map("is_read")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  readAt      DateTime?         @map("read_at") @db.Timestamptz
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company     Company?          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id          String             @id @default(uuid()) @db.Uuid
+  userId      String             @map("user_id") @db.Uuid
+  type        NotificationType
+  channel     NotificationChannel
+  isEnabled   Boolean            @default(true) @map("is_enabled")
+  quietStart  String?            @map("quiet_start") @db.VarChar(5)
+  quietEnd    String?            @map("quiet_end") @db.VarChar(5)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, channel])
+  @@map("notification_preferences")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String?  @map("company_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  userEmail   String   @map("user_email") @db.VarChar(255)
+  action      String   @db.VarChar(255)
+  entityType  String   @map("entity_type") @db.VarChar(100)
+  entityId    String   @map("entity_id") @db.VarChar(100)
+  changes     Json?
+  ipAddress   String?  @map("ip_address") @db.VarChar(64)
+  userAgent   String?  @map("user_agent")
+  sessionId   String?  @map("session_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  company     Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@map("audit_logs")
+}

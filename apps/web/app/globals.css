@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 220 20% 98%;
+  --foreground: 220 20% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 220 20% 10%;
+  --border: 220 18% 88%;
+  --muted: 220 14% 95%;
+  --muted-foreground: 220 10% 40%;
+  --primary: 218 76% 22%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 192 90% 92%;
+  --accent-foreground: 192 70% 20%;
+}
+
+.dark {
+  --background: 222 22% 8%;
+  --foreground: 210 20% 96%;
+  --card: 222 20% 12%;
+  --card-foreground: 210 20% 96%;
+  --border: 222 14% 20%;
+  --muted: 222 16% 16%;
+  --muted-foreground: 220 12% 66%;
+  --primary: 196 85% 62%;
+  --primary-foreground: 222 22% 8%;
+  --accent: 188 24% 18%;
+  --accent-foreground: 188 50% 82%;
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at top left, rgba(18, 74, 122, 0.08), transparent 30%),
+    linear-gradient(180deg, hsl(var(--background)), hsl(var(--background)));
+  color: hsl(var(--foreground));
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}

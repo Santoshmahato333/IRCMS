@@ -1,0 +1,21 @@
+{
+  "name": "ircms",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "npm@10.5.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @ircms/web",
+    "build": "npm run build --workspace @ircms/web",
+    "lint": "npm run lint --workspace @ircms/web",
+    "test": "npm run test --workspace @ircms/web",
+    "typecheck": "npm run typecheck --workspace @ircms/web",
+    "jobs": "node --experimental-strip-types jobs/task-escalation.job.ts",
+    "db:generate": "npm run generate --workspace @ircms/db",
+    "db:studio": "npm run studio --workspace @ircms/db",
+    "db:seed": "npm run seed --workspace @ircms/db"
+  }
+}

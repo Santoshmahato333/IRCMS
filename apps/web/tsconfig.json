@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "plugins": [{ "name": "next" }],
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@/*": ["./*"],
+      "@ircms/shared": ["../../packages/shared/src/index.ts"],
+      "@ircms/shared/*": ["../../packages/shared/src/*"],
+      "@ircms/db": ["../../packages/db/src/index.ts"],
+      "@ircms/db/*": ["../../packages/db/src/*"],
+      "@ircms/score-engine": ["../../packages/score-engine/src/index.ts"],
+      "@ircms/score-engine/*": ["../../packages/score-engine/src/*"]
+    }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", "**/*.d.ts", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
+}
